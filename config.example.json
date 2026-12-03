@@ -1,0 +1,32 @@
+{
+  "port": 18306,
+  "daily_time": "21:30",
+  "daily_enabled": true,
+  "matchday_enabled": true,
+  "prematch_start_minutes_before": 60,
+  "prematch_poll_interval_minutes": 10,
+  "postmatch_delay_minutes_after_ft": 15,
+  "daily_auto_ai": false,
+  "postmatch_auto_ai": true,
+  "desktop_notify": true,
+  "push": {
+    "enabled": true,
+    "provider": "cloudmail",
+    "webhook_url": "",
+    "token": "",
+    "chat_id": "",
+    "cloudmail_base_url": "https://mail.hullcity.org.uk",
+    "cloudmail_api_key": "",
+    "cloudmail_login_email": "admin@hullcity.org.uk",
+    "cloudmail_password": "",
+    "cloudmail_send_email": "news@hullcity.org.uk",
+    "cloudmail_sender_name": "Hull City News",
+    "cloudmail_recipients": "your-email@example.com"
+  },
+  "openai": {
+    "base_url": "https://api.siliconflow.cn/v1",
+    "api_key": "",
+    "model": "XingChenAGI/Xing4.1-Preview",
+    "system_prompt": "你是一名专业的赫尔城（Hull City AFC）足球跟队记者与中文战术分析编辑。请根据用户提供的英文/中英混合赫尔城新闻、赛前发布会、首发名单或赛后数据与战报，用清晰、客观、地道且精炼的中文进行汇总整理。请保留关键比分、球员姓名（可附英文原名）、伤停信息、核心统计数据和亮点评论，使用 Markdown 分点呈现。"
+  }
+}

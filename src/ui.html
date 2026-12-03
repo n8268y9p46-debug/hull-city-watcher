@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hull City Watcher — 赫尔城新闻与比赛日助手</title>
+<link rel="icon" type="image/png" href="/logo.png" />
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a303d;
+    --amber: #f5a12d;
+    --amber-dim: #c98018;
+    --text: #eef1f6;
+    --muted: #98a2b3;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    background: linear-gradient(90deg, #15171d 0%, #1c1710 100%);
+    border-bottom: 2px solid var(--amber);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .badge-logo {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: repeating-linear-gradient(90deg, var(--amber) 0 6px, #111 6px 12px);
+    border: 2px solid #000;
+    box-shadow: 0 0 0 2px var(--amber);
+  }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  .brand small { color: var(--muted); font-size: 12px; }
+  .header-right {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-size: 13px; color: var(--muted);
+  }
+  .pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .pill.amber { border-color: var(--amber); color: var(--amber); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 16px;
+    padding: 16px 20px;
+    max-width: 1520px;
+    margin: 0 auto;
+    min-height: calc(100vh - 72px);
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--amber);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: .15s;
+  }
+  button:hover { border-color: var(--amber); color: var(--amber); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary {
+    background: var(--amber);
+    color: #111;
+    border-color: var(--amber);
+    font-weight: 600;
+  }
+  button.primary:hover { background: #ffb247; color: #000; }
+  button.danger:hover { border-color: var(--red); color: var(--red); }
+  button.sm { padding: 4px 8px; font-size: 12px; }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .match-item {
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .match-item .top {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    font-weight: 600; color: var(--text);
+  }
+  .match-item .meta { color: var(--muted); margin-top: 3px; font-size: 11px; }
+  .match-item .actions { margin-top: 6px; display: flex; gap: 6px; }
+
+  .report-list { max-height: 440px; overflow-y: auto; }
+  .report-item {
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 7px;
+    cursor: pointer;
+    background: var(--panel-2);
+    transition: .15s;
+  }
+  .report-item:hover, .report-item.active {
+    border-color: var(--amber);
+    background: #232018;
+  }
+  .report-item .title { font-size: 13px; font-weight: 600; }
+  .report-item .sub {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    margin-top: 4px; font-size: 11px; color: var(--muted);
+  }
+  .tag {
+    padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  }
+  .tag.daily { background: #1e293b; color: #93c5fd; }
+  .tag.prematch { background: #2d2210; color: var(--amber); }
+  .tag.postmatch { background: #122b1d; color: #4ade80; }
+  .tag.ai { background: #2e1065; color: #d8b4fe; }
+  .tag.pushed { background: #0f2922; color: #5eead4; }
+
+  .tabs {
+    display: flex; gap: 8px; margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .tabs button.active {
+    background: var(--amber); color: #111; border-color: var(--amber); font-weight: 600;
+  }
+
+  .ai-bar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: #1b1724;
+    border: 1px solid #3c2a63;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .ai-bar input {
+    flex: 1; min-width: 180px;
+  }
+  .ai-note { font-size: 12px; color: #c4b5fd; width: 100%; }
+
+  .ai-box {
+    background: #171422;
+    border: 1px solid #4c3575;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .ai-box h3 { margin: 0 0 8px; font-size: 14px; color: #d8b4fe; }
+
+  .md-view {
+    font-size: 13.5px;
+    word-break: break-word;
+  }
+  .md-view h1 { font-size: 18px; color: var(--amber); margin-top: 0; }
+  .md-view h2 { font-size: 15px; color: #f8c471; border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 18px; }
+  .md-view h3 { font-size: 14px; color: var(--text); margin-top: 14px; }
+  .md-view a { color: #60a5fa; text-decoration: none; }
+  .md-view a:hover { text-decoration: underline; }
+  .md-view table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+  .md-view th, .md-view td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; }
+  .md-view th { background: var(--panel-2); color: var(--amber); }
+  .md-view blockquote {
+    border-left: 3px solid var(--amber);
+    margin: 6px 0; padding: 4px 10px;
+    color: var(--muted); background: #14171e;
+  }
+  .md-view code {
+    background: #232834; padding: 1px 5px; border-radius: 4px; font-size: 12px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 12px; color: var(--muted); }
+  input[type="text"], input[type="password"], input[type="time"], input[type="number"], select, textarea {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--amber); }
+  textarea { min-height: 90px; resize: vertical; }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+  #toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: #1f2430; color: var(--text);
+    border: 1px solid var(--amber);
+    padding: 10px 16px; border-radius: 8px;
+    font-size: 13px; display: none; z-index: 999;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    max-width: 380px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="/logo.png" alt="Hull City CN" style="width:42px;height:42px;border-radius:50%;box-shadow:0 0 0 2px var(--amber);background:#fff;" />
+    <div>
+      <h1>Hull City Watcher</h1>
+      <small>赫尔城新闻 & 比赛日后台助手（Rust 轻量常驻 · 本地时间 · 手动 AI 总结）</small>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="pill amber" id="clockBadge">本地时间 --:--:--</span>
+    <span class="pill" id="dailyBadge">每日定时: --:--</span>
+    <button class="sm" id="autostartBtn" onclick="toggleAutostart()">开机自启: 检测中...</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT SIDEBAR -->
+  <div>
+    <div class="card">
+      <h2>⚡ 手动抓取操作（仅存本地，不自动发邮件）</h2>
+      <div class="btn-grid">
+        <button class="primary" onclick="triggerDaily(this)">📰 抓取今日新闻</button>
+        <button onclick="triggerPrematch(null, this)">🏟️ 抓取赛前信息</button>
+        <button onclick="triggerPostmatch(null, this)">📊 抓取最近赛后</button>
+        <button onclick="refreshSchedule(this)">🔄 刷新赛程</button>
+      </div>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button class="sm" style="flex:1" onclick="openOcrModal()">🖼️ 首发图本地 OCR</button>
+        <button class="sm" style="flex:1" onclick="openReportsDir()">📂 打开本地报告</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📅 赫尔城赛程（本地时间）</h2>
+      <div id="scheduleBox" style="font-size:12px; color:var(--muted);">正在加载赛程...</div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>📁 已保存报告 (<span id="reportCount">0</span>)</span>
+        <select id="filterKind" onchange="renderReportList()" style="padding:2px 6px; font-size:11px;">
+          <option value="all">全部</option>
+          <option value="daily">每日新闻</option>
+          <option value="prematch">赛前汇总</option>
+          <option value="postmatch">赛后汇总</option>
+        </select>
+      </h2>
+      <div class="report-list" id="reportList"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT MAIN PANEL -->
+  <div>
+    <div class="card">
+      <div class="tabs">
+        <button id="tabReportBtn" class="active" onclick="switchTab('report')">📄 报告详情 & 手动 AI 总结</button>
+        <button id="tabSettingsBtn" onclick="switchTab('settings')">⚙️ 定时 / OpenAI Key / 推送设置</button>
+      </div>
+
+      <!-- TAB: REPORT VIEWER -->
+      <div id="tabReport">
+        <div id="emptyReport" style="color:var(--muted); padding:30px 10px; text-align:center;">
+          请选择左侧的任意报告查看，或点击上方按钮立即抓取一次。
+        </div>
+        <div id="reportDetail" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <strong id="rdTitle" style="font-size:16px;"></strong>
+              <div id="rdMeta" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="sm" id="pushReportBtn" onclick="pushCurrentReport(this)">📧 发送邮件/推送</button>
+              <button class="sm" onclick="copyCurrentMd()">📋 复制 Markdown</button>
+              <button class="sm danger" onclick="deleteCurrentReport()">🗑️ 删除</button>
+            </div>
+          </div>
+
+          <div class="ai-bar">
+            <input type="text" id="extraInstruction" placeholder="可选补充要求，例如：重点翻译伤停信息 / 用300字总结比赛转折点..." />
+            <button class="primary" id="aiSummarizeBtn" onclick="runManualAiSummary()">✨ 手动调用 AI 总结</button>
+            <div class="ai-note">🛡️ 调用规则：手动抓取不发邮件、不调 AI；平常仅在固定时间自动推送；比赛日赛前 60 分钟自动抓取+AI总结推送一次，之后每 10 分钟巡检有关键更新才再次自动 AI 总结推送。</div>
+          </div>
+
+          <div id="aiSummaryBox" class="ai-box" style="display:none;">
+            <h3 id="aiSummaryHeader">🤖 AI 中文总结</h3>
+            <div id="aiSummaryContent" class="md-view"></div>
+          </div>
+
+          <div class="md-view" id="rdContent"></div>
+        </div>
+      </div>
+
+      <!-- TAB: SETTINGS -->
+      <div id="tabSettings" style="display:none;">
+        <div class="form-grid">
+          <div class="field full"><strong style="color:var(--amber);">⏰ 定时与比赛日设置（按本机本地时间运行）</strong></div>
+          <div class="field">
+            <label>每日新闻汇总时间（本地时间 HH:MM）</label>
+            <input type="time" id="cfgDailyTime" />
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <label class="check-row"><input type="checkbox" id="cfgDailyEnabled" /> 启用每日晚间自动汇总</label>
+            <label class="check-row"><input type="checkbox" id="cfgMatchdayEnabled" /> 启用比赛日赛前/赛后自动汇总</label>
+          </div>
+          <div class="field">
+            <label>赛前首次抓取 + 自动 AI 总结推送（开球前分钟，默认 60）</label>
+            <input type="number" id="cfgPreStart" min="10" max="360" />
+          </div>
+          <div class="field">
+            <label>赛前巡检间隔（分钟，默认 10；有关键更新才再 AI 总结推送）</label>
+            <input type="number" id="cfgPrePoll" min="1" max="60" />
+          </div>
+          <div class="field">
+            <label>赛后汇总延迟（检测到完场后分钟，默认 15）</label>
+            <input type="number" id="cfgPostDelay" min="1" max="120" />
+          </div>
+          <div class="field">
+            <label>本地 Web UI 端口（修改后重启生效）</label>
+            <input type="number" id="cfgPort" min="1024" max="65535" />
+          </div>
+          <div class="field full" style="flex-direction:row; gap:18px; flex-wrap:wrap;">
+            <label class="check-row"><input type="checkbox" id="cfgDailyAutoAi" /> 每日固定时间推送时自动调用 AI 总结</label>
+            <label class="check-row"><input type="checkbox" id="cfgPostAutoAi" /> 赛后自动推送时自动调用 AI 总结</label>
+          </div>
+
+          <div class="field full" style="margin-top:8px;"><strong style="color:var(--amber);">🤖 OpenAI Chat 协议接口（仅手动点击总结时调用）</strong></div>
+          <div class="field">
+            <label>Base URL（支持 OpenAI / DeepSeek / Gemini兼容 / 中转站）</label>
+            <input type="text" id="cfgOaiBase" placeholder="https://api.openai.com/v1" />
+          </div>
+          <div class="field">
+            <label>Model 名称</label>
+            <input type="text" id="cfgOaiModel" placeholder="gpt-4o-mini / deepseek-chat" />
+          </div>
+          <div class="field full">
+            <label>API Key（仅保存在本机 config.json）</label>
+            <div style="display:flex; gap:8px;">
+              <input type="password" id="cfgOaiKey" style="flex:1;" placeholder="sk-..." />
+              <button type="button" class="sm" onclick="toggleKeyVisibility()">👁️ 显示/隐藏</button>
+              <button type="button" class="sm" onclick="testOpenAi(this)">🧪 测试连接</button>
+            </div>
+          </div>
+          <div class="field full">
+            <label>System Prompt（总结风格提示词）</label>
+            <textarea id="cfgOaiPrompt"></textarea>
+          </div>
+
+          <div class="field full" style="margin-top:8px;"><strong style="color:var(--amber);">🔔 通知与推送设置（本地保存 + 外部推送）</strong></div>
+          <div class="field">
+            <label class="check-row"><input type="checkbox" id="cfgDesktopNotify" /> 启用 Windows 桌面弹窗通知</label>
+          </div>
+          <div class="field">
+            <label class="check-row"><input type="checkbox" id="cfgPushEnabled" /> 启用外部消息推送</label>
+          </div>
+          <div class="field">
+            <label>推送渠道</label>
+            <select id="cfgPushProvider" onchange="updatePushFieldsVisibility()">
+              <option value="cloudmail">Cloud Mail 邮件推送 (news@hullcity.org.uk)</option>
+              <option value="none">不推送</option>
+              <option value="wecom">企业微信机器人 (Webhook)</option>
+              <option value="feishu">飞书机器人 (Webhook)</option>
+              <option value="dingtalk">钉钉机器人 (Webhook)</option>
+              <option value="pushplus">PushPlus 微信推送 (Token)</option>
+              <option value="serverchan">Server酱 Turbo (SendKey)</option>
+              <option value="telegram">Telegram Bot (Token + Chat ID)</option>
+              <option value="webhook">自定义 Webhook (POST JSON)</option>
+            </select>
+          </div>
+          <div class="field cloudmail-field">
+            <label>Cloud Mail 服务地址</label>
+            <input type="text" id="cfgCmBase" placeholder="https://mail.hullcity.org.uk" />
+          </div>
+          <div class="field full cloudmail-field">
+            <label>Cloud Mail X-API-Key（推荐：部署 /api/external/send 补丁后只需填此项，无需填下方登录密码）</label>
+            <div style="display:flex; gap:6px;">
+              <input type="password" id="cfgCmApiKey" style="flex:1;" placeholder="填写 Cloudflare Worker 中设置的 EXTERNAL_API_KEY" />
+              <button type="button" class="sm" onclick="toggleCmKeyVisibility()">👁️</button>
+            </div>
+          </div>
+          <div class="field cloudmail-field">
+            <label>Cloud Mail 登录邮箱（仅未填 X-API-Key 时的备用登录模式）</label>
+            <input type="text" id="cfgCmLogin" placeholder="admin@hullcity.org.uk" />
+          </div>
+          <div class="field cloudmail-field">
+            <label>Cloud Mail 登录密码（仅未填 X-API-Key 时的备用登录模式）</label>
+            <div style="display:flex; gap:6px;">
+              <input type="password" id="cfgCmPass" style="flex:1;" placeholder="可留空（使用 X-API-Key 时不需要）" />
+              <button type="button" class="sm" onclick="toggleCmPassVisibility()">👁️</button>
+            </div>
+          </div>
+          <div class="field cloudmail-field">
+            <label>发件邮箱</label>
+            <input type="text" id="cfgCmSend" placeholder="news@hullcity.org.uk" />
+          </div>
+          <div class="field cloudmail-field">
+            <label>发件人显示名称</label>
+            <input type="text" id="cfgCmName" placeholder="Hull City News" />
+          </div>
+          <div class="field full cloudmail-field">
+            <label>收件人邮箱地址（支持多个，用英文逗号、分号或换行分隔）</label>
+            <input type="text" id="cfgCmRecipients" placeholder="you@example.com, friend@example.com" />
+          </div>
+          <div class="field other-push-field">
+            <label>Webhook URL（企业微信/飞书/钉钉/自定义）</label>
+            <input type="text" id="cfgPushUrl" placeholder="https://..." />
+          </div>
+          <div class="field other-push-field">
+            <label>Token / SendKey / Bot Token</label>
+            <input type="password" id="cfgPushToken" placeholder="PushPlus / Server酱 / Telegram Token" />
+          </div>
+          <div class="field other-push-field">
+            <label>Telegram Chat ID（仅 Telegram 需要）</label>
+            <input type="text" id="cfgPushChatId" placeholder="123456789" />
+          </div>
+
+          <div class="field full" style="flex-direction:row; gap:10px; margin-top:6px;">
+            <button class="primary" onclick="saveConfig(this)">💾 保存所有设置</button>
+            <button onclick="testPush(this)">🔔 测试桌面通知 & 推送</button>
+          </div>
+
+          <div class="field full" style="margin-top:10px; padding:12px; background:var(--panel-2); border:1px solid var(--border); border-radius:8px; font-size:12px; color:var(--muted);">
+            <strong style="color:var(--amber); margin-bottom:4px;">🔌 本地 AI 调接桥（供本机 AI 进来进行 Debug 或读取/写回总结）</strong>
+            <div>能力清单：<code id="bridgeUrlCode">http://127.0.0.1:18306/api/bridge/info</code> &nbsp; <button type="button" class="sm" onclick="copyBridgeUrl()">📋 复制地址</button></div>
+            <div style="margin-top:4px;">支持：<code>GET /api/bridge/debug</code>（脱敏诊断+内存日志）、<code>GET /api/bridge/reports</code>、<code>GET /api/bridge/reports/{id}/raw</code>、<code>POST /api/bridge/reports/{id}/summary</code>（本地 AI 写回总结）、<code>POST /api/bridge/action</code>。</div>
+            <div style="margin-top:4px;">🔒 本地 <code>config.json</code> 中的所有 API Key / 密码 / Token 均已启用 <code>obf:v1</code> 混淆存储（不以明文落盘，且调接桥绝不返回明文密钥）。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="ocrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:300;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) closeOcrModal()">
+  <div style="background:var(--panel);border:1px solid var(--amber);border-radius:12px;max-width:540px;width:100%;padding:18px 20px;">
+    <h3 style="margin:0 0 8px;color:var(--amber);font-size:16px;">🖼️ 官方首发图本地 OCR（Windows 原生引擎 · 零外网依赖）</h3>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">选择本地首发图文件，或粘贴图片 URL，将自动调用 Windows 内置 OCR 并按赫尔城最新大名单智能纠错。</div>
+    <div class="field" style="margin-bottom:8px;">
+      <label>方式 1：选择本地图片（JPG / PNG / WebP）</label>
+      <input type="file" id="ocrFileInput" accept="image/*" />
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>方式 2：或输入首发图 URL</label>
+      <input type="text" id="ocrUrlInput" placeholder="https://..." />
+    </div>
+    <label class="check-row" style="margin-bottom:12px;"><input type="checkbox" id="ocrSaveCheck" checked /> 识别后保存为赛前报告（方便直接点 AI 总结或发邮件）</label>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <button class="primary" id="runOcrBtn" onclick="runLocalOcr()">⚡ 立即本地识别</button>
+      <button onclick="closeOcrModal()">关闭</button>
+    </div>
+    <pre id="ocrResultBox" style="display:none;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;margin:0;"></pre>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let allReports = [];
+let currentReport = null;
+let autostartState = false;
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isErr ? '#ef4444' : '#f5a12d';
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.style.display = 'none', 4000);
+}
+
+function switchTab(tab) {
+  document.getElementById('tabReport').style.display = tab === 'report' ? 'block' : 'none';
+  document.getElementById('tabSettings').style.display = tab === 'settings' ? 'block' : 'none';
+  document.getElementById('tabReportBtn').classList.toggle('active', tab === 'report');
+  document.getElementById('tabSettingsBtn').classList.toggle('active', tab === 'settings');
+}
+
+function escapeHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Lightweight Markdown -> HTML renderer (headings, bold, links, tables, blockquotes, lists)
+function renderMd(md) {
+  if (!md) return '';
+  const lines = md.split('\n');
+  let html = '';
+  let inTable = false;
+  let inList = false;
+
+  const fmtInline = (t) => escapeHtml(t)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      const cells = line.trim().slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+      if (!inTable) {
+        html += '<table><thead><tr>' + cells.map(c => `<th>${fmtInline(c)}</th>`).join('') + '</tr></thead><tbody>';
+        inTable = true;
+      } else {
+        html += '<tr>' + cells.map(c => `<td>${fmtInline(c)}</td>`).join('') + '</tr>';
+      }
+      continue;
+    } else if (inTable) {
+      html += '</tbody></table>';
+      inTable = false;
+    }
+
+    if (/^###\s+/.test(line)) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h3>${fmtInline(line.replace(/^###\s+/, ''))}</h3>`;
+    } else if (/^##\s+/.test(line)) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h2>${fmtInline(line.replace(/^##\s+/, ''))}</h2>`;
+    } else if (/^#\s+/.test(line)) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h1>${fmtInline(line.replace(/^#\s+/, ''))}</h1>`;
+    } else if (/^>\s?/.test(line)) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<blockquote>${fmtInline(line.replace(/^>\s?/, ''))}</blockquote>`;
+    } else if (/^(\d+\.|-|\*)\s+/.test(line.trim())) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${fmtInline(line.trim().replace(/^(\d+\.|-|\*)\s+/, ''))}</li>`;
+    } else if (line.trim() === '---') {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">';
+    } else if (line.trim() === '') {
+      if (inList) { html += '</ul>'; inList = false; }
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<p style="margin:6px 0;">${fmtInline(line)}</p>`;
+    }
+  }
+  if (inTable) html += '</tbody></table>';
+  if (inList) html += '</ul>';
+  return html;
+}
+
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    document.getElementById('clockBadge').textContent = `本地时间 ${d.local_time} (${d.timezone_offset})`;
+    document.getElementById('dailyBadge').textContent = d.daily_enabled
+      ? `每日定时: ${d.daily_time}` : '每日定时: 已关闭';
+    autostartState = !!d.autostart;
+    const btn = document.getElementById('autostartBtn');
+    btn.textContent = autostartState ? '✅ 开机自启: 已开启' : '开机自启: 未开启';
+    renderSchedule(d.schedule);
+  } catch (e) {}
+}
+
+function renderSchedule(sc) {
+  const box = document.getElementById('scheduleBox');
+  if (!sc) {
+    box.innerHTML = '暂无赛程缓存，点击“刷新赛程”获取。';
+    return;
+  }
+  let html = '';
+  if (sc.upcoming && sc.upcoming.length) {
+    html += '<div style="margin-bottom:6px;color:var(--amber);font-weight:600;">即将开赛</div>';
+    sc.upcoming.slice(0, 3).forEach(m => {
+      html += `<div class="match-item">
+        <div class="top"><span>${escapeHtml(m.home_team)} vs ${escapeHtml(m.away_team)}</span><span>${escapeHtml(m.kickoff_local)}</span></div>
+        <div class="meta">${escapeHtml(m.competition)} · ${escapeHtml(m.venue || '球场待定')}</div>
+        <div class="actions">
+          <button class="sm" onclick="triggerPrematch('${m.id}', this)">🏟️ 抓取本场赛前</button>
+        </div>
+      </div>`;
+    });
+  }
+  if (sc.recent && sc.recent.length) {
+    html += '<div style="margin:10px 0 6px;color:#4ade80;font-weight:600;">最近完场</div>';
+    sc.recent.slice(0, 2).forEach(m => {
+      const score = `${m.home_score ?? '-'} - ${m.away_score ?? '-'}`;
+      html += `<div class="match-item">
+        <div class="top"><span>${escapeHtml(m.home_team)} ${score} ${escapeHtml(m.away_team)}</span></div>
+        <div class="meta">${escapeHtml(m.kickoff_local)} · ${escapeHtml(m.competition)}</div>
+        <div class="actions">
+          <button class="sm" onclick="triggerPostmatch('${m.id}', this)">📊 抓取本场赛后</button>
+        </div>
+      </div>`;
+    });
+  }
+  box.innerHTML = html || '未找到近期赛程。';
+}
+
+async function loadReports(selectId = null) {
+  const r = await fetch('/api/reports');
+  allReports = await r.json();
+  document.getElementById('reportCount').textContent = allReports.length;
+  renderReportList();
+  if (selectId) {
+    const found = allReports.find(x => x.id === selectId);
+    if (found) selectReport(found);
+  } else if (!currentReport && allReports.length) {
+    selectReport(allReports[0]);
+  }
+}
+
+function renderReportList() {
+  const filter = document.getElementById('filterKind').value;
+  const list = document.getElementById('reportList');
+  const filtered = filter === 'all' ? allReports : allReports.filter(r => r.kind === filter);
+  if (!filtered.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px;">暂无报告</div>';
+    return;
+  }
+  const kindLabel = { daily: '每日新闻', prematch: '赛前汇总', postmatch: '赛后汇总' };
+  list.innerHTML = filtered.map(r => {
+    const active = currentReport && currentReport.id === r.id ? 'active' : '';
+    return `<div class="report-item ${active}" onclick="openReportById('${r.id}')">
+      <div class="title">${escapeHtml(r.title)}</div>
+      <div class="sub">
+        <span class="tag ${r.kind}">${kindLabel[r.kind] || r.kind}</span>
+        ${r.ai_summary ? '<span class="tag ai">✨ 已 AI 总结</span>' : ''}
+        ${r.pushed ? '<span class="tag pushed">已推送</span>' : ''}
+        <span>${escapeHtml(r.created_at)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openReportById(id) {
+  const found = allReports.find(x => x.id === id);
+  if (found) {
+    selectReport(found);
+    switchTab('report');
+  }
+}
+
+function selectReport(r) {
+  currentReport = r;
+  renderReportList();
+  document.getElementById('emptyReport').style.display = 'none';
+  document.getElementById('reportDetail').style.display = 'block';
+  document.getElementById('rdTitle').textContent = r.title;
+  document.getElementById('rdMeta').textContent = `生成时间: ${r.created_at} · 本地文件: ${r.md_path}`;
+  document.getElementById('rdContent').innerHTML = renderMd(r.raw_markdown);
+
+  const aiBox = document.getElementById('aiSummaryBox');
+  if (r.ai_summary) {
+    aiBox.style.display = 'block';
+    document.getElementById('aiSummaryHeader').textContent = `🤖 AI 中文总结 (${r.ai_model || 'OpenAI'} · ${r.ai_generated_at || ''})`;
+    document.getElementById('aiSummaryContent').innerHTML = renderMd(r.ai_summary);
+  } else {
+    aiBox.style.display = 'none';
+  }
+}
+
+async function runManualAiSummary() {
+  if (!currentReport) return;
+  const btn = document.getElementById('aiSummarizeBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 正在调用 AI 总结...';
+  try {
+    const extra = document.getElementById('extraInstruction').value;
+    const r = await fetch(`/api/reports/${currentReport.id}/summarize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ extra_instruction: extra })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'AI 总结失败');
+    toast('AI 中文总结已生成并写入本地 Markdown 文件！');
+    await loadReports(d.report.id);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ 手动调用 AI 总结';
+  }
+}
+
+async function triggerDaily(btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/trigger/daily', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast('今日赫尔城新闻抓取完成！');
+    await loadReports(d.report.id);
+    switchTab('report');
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+async function triggerPrematch(matchId, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/trigger/prematch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ match_id: matchId })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast(d.has_lineups ? '赛前发布会与首发名单已抓取！' : '赛前信息已抓取（首发尚未公布）！');
+    await loadReports(d.report.id);
+    switchTab('report');
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+async function triggerPostmatch(matchId, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/trigger/postmatch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ match_id: matchId })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast('赛后比分、数据统计与评论抓取完成！');
+    await loadReports(d.report.id);
+    switchTab('report');
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+async function refreshSchedule(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/schedule/refresh', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    renderSchedule(d.schedule);
+    toast('赛程已刷新！');
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+async function deleteCurrentReport() {
+  if (!currentReport || !confirm('确认删除该报告（同时删除本地 .md 文件）？')) return;
+  await fetch(`/api/reports/${currentReport.id}`, { method: 'DELETE' });
+  currentReport = null;
+  document.getElementById('reportDetail').style.display = 'none';
+  document.getElementById('emptyReport').style.display = 'block';
+  toast('已删除报告');
+  await loadReports();
+}
+
+function copyCurrentMd() {
+  if (!currentReport) return;
+  let text = currentReport.raw_markdown;
+  if (currentReport.ai_summary) {
+    text += '\n\n---\n\n## AI 中文总结\n\n' + currentReport.ai_summary;
+  }
+  navigator.clipboard.writeText(text).then(() => toast('已复制 Markdown 到剪贴板'));
+}
+
+async function openReportsDir() {
+  await fetch('/api/open-reports-dir', { method: 'POST' });
+}
+
+function openOcrModal() {
+  document.getElementById('ocrModal').style.display = 'flex';
+  document.getElementById('ocrResultBox').style.display = 'none';
+}
+function closeOcrModal() {
+  document.getElementById('ocrModal').style.display = 'none';
+}
+async function runLocalOcr() {
+  const btn = document.getElementById('runOcrBtn');
+  const fileEl = document.getElementById('ocrFileInput');
+  const urlVal = document.getElementById('ocrUrlInput').value.trim();
+  const saveRep = document.getElementById('ocrSaveCheck').checked;
+  const outBox = document.getElementById('ocrResultBox');
+  let payload = { save_as_report: saveRep };
+  if (fileEl.files && fileEl.files[0]) {
+    payload.image_base64 = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = reject;
+      fr.readAsDataURL(fileEl.files[0]);
+    });
+  } else if (urlVal) {
+    payload.image_url = urlVal;
+  } else {
+    toast('请先选择一张首发图或粘贴图片 URL', true);
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '⏳ 本地识别中...';
+  try {
+    const r = await fetch('/api/ocr/lineup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '识别失败');
+    const o = d.ocr;
+    outBox.style.display = 'block';
+    outBox.textContent = o.markdown || ('未识别到标准首发格式，原始 OCR 行：\n' + (o.raw_lines || []).join('\n'));
+    toast(`本地 OCR 完成：首发 ${o.starters.length} 人，替补 ${o.substitutes.length} 人`);
+    if (d.report) {
+      await loadReports(d.report.id);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ 立即本地识别';
+  }
+}
+
+async function toggleAutostart() {
+  const r = await fetch('/api/autostart', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enable: !autostartState })
+  });
+  const d = await r.json();
+  if (d.ok) {
+    toast(d.autostart ? '已开启 Windows 开机自启' : '已关闭开机自启');
+    await loadStatus();
+  } else {
+    toast(d.error || '设置失败', true);
+  }
+}
+
+function updatePushFieldsVisibility() {
+  const provider = document.getElementById('cfgPushProvider').value;
+  const isCm = provider === 'cloudmail';
+  const isOther = provider !== 'cloudmail' && provider !== 'none';
+  document.querySelectorAll('.cloudmail-field').forEach(el => el.style.display = isCm ? 'flex' : 'none');
+  document.querySelectorAll('.other-push-field').forEach(el => el.style.display = isOther ? 'flex' : 'none');
+}
+
+function toggleCmKeyVisibility() {
+  const el = document.getElementById('cfgCmApiKey');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function copyBridgeUrl() {
+  const txt = document.getElementById('bridgeUrlCode').textContent;
+  navigator.clipboard.writeText(txt).then(() => toast('已复制本地 AI 调接桥地址'));
+}
+
+function toggleCmPassVisibility() {
+  const el = document.getElementById('cfgCmPass');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+async function pushCurrentReport(btn) {
+  if (!currentReport) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/reports/${currentReport.id}/push`, { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '发送失败');
+    toast(d.message || '发送成功！');
+    await loadReports(currentReport.id);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+async function loadConfig() {
+  const r = await fetch('/api/config');
+  const c = await r.json();
+  document.getElementById('cfgDailyTime').value = c.daily_time || '21:30';
+  document.getElementById('cfgDailyEnabled').checked = !!c.daily_enabled;
+  document.getElementById('cfgMatchdayEnabled').checked = !!c.matchday_enabled;
+  document.getElementById('cfgPreStart').value = c.prematch_start_minutes_before ?? 60;
+  document.getElementById('cfgPrePoll').value = c.prematch_poll_interval_minutes ?? 10;
+  document.getElementById('cfgPostDelay').value = c.postmatch_delay_minutes_after_ft ?? 15;
+  document.getElementById('cfgDailyAutoAi').checked = !!c.daily_auto_ai;
+  document.getElementById('cfgPostAutoAi').checked = c.postmatch_auto_ai !== false;
+  document.getElementById('cfgPort').value = c.port ?? 18306;
+  document.getElementById('cfgDesktopNotify').checked = !!c.desktop_notify;
+
+  document.getElementById('cfgOaiBase').value = c.openai?.base_url || 'https://api.openai.com/v1';
+  document.getElementById('cfgOaiKey').value = c.openai?.api_key || '';
+  document.getElementById('cfgOaiModel').value = c.openai?.model || 'gpt-4o-mini';
+  document.getElementById('cfgOaiPrompt').value = c.openai?.system_prompt || '';
+
+  document.getElementById('cfgPushEnabled').checked = !!c.push?.enabled;
+  document.getElementById('cfgPushProvider').value = c.push?.provider || 'cloudmail';
+  document.getElementById('cfgPushUrl').value = c.push?.webhook_url || '';
+  document.getElementById('cfgPushToken').value = c.push?.token || '';
+  document.getElementById('cfgPushChatId').value = c.push?.chat_id || '';
+  document.getElementById('cfgCmBase').value = c.push?.cloudmail_base_url || 'https://mail.hullcity.org.uk';
+  document.getElementById('cfgCmApiKey').value = c.push?.cloudmail_api_key || '';
+  document.getElementById('cfgCmLogin').value = c.push?.cloudmail_login_email || 'admin@hullcity.org.uk';
+  document.getElementById('cfgCmPass').value = c.push?.cloudmail_password || '';
+  document.getElementById('cfgCmSend').value = c.push?.cloudmail_send_email || 'news@hullcity.org.uk';
+  document.getElementById('cfgCmName').value = c.push?.cloudmail_sender_name || 'Hull City News';
+  document.getElementById('cfgCmRecipients').value = c.push?.cloudmail_recipients || '';
+  updatePushFieldsVisibility();
+}
+
+async function saveConfig(btn) {
+  btn.disabled = true;
+  const payload = {
+    port: parseInt(document.getElementById('cfgPort').value, 10) || 18306,
+    daily_time: document.getElementById('cfgDailyTime').value || '21:30',
+    daily_enabled: document.getElementById('cfgDailyEnabled').checked,
+    matchday_enabled: document.getElementById('cfgMatchdayEnabled').checked,
+    prematch_start_minutes_before: parseInt(document.getElementById('cfgPreStart').value, 10) || 60,
+    prematch_poll_interval_minutes: parseInt(document.getElementById('cfgPrePoll').value, 10) || 10,
+    postmatch_delay_minutes_after_ft: parseInt(document.getElementById('cfgPostDelay').value, 10) || 15,
+    daily_auto_ai: document.getElementById('cfgDailyAutoAi').checked,
+    postmatch_auto_ai: document.getElementById('cfgPostAutoAi').checked,
+    desktop_notify: document.getElementById('cfgDesktopNotify').checked,
+    openai: {
+      base_url: document.getElementById('cfgOaiBase').value.trim(),
+      api_key: document.getElementById('cfgOaiKey').value.trim(),
+      model: document.getElementById('cfgOaiModel').value.trim(),
+      system_prompt: document.getElementById('cfgOaiPrompt').value
+    },
+    push: {
+      enabled: document.getElementById('cfgPushEnabled').checked,
+      provider: document.getElementById('cfgPushProvider').value,
+      webhook_url: document.getElementById('cfgPushUrl').value.trim(),
+      token: document.getElementById('cfgPushToken').value.trim(),
+      chat_id: document.getElementById('cfgPushChatId').value.trim(),
+      cloudmail_base_url: document.getElementById('cfgCmBase').value.trim(),
+      cloudmail_api_key: document.getElementById('cfgCmApiKey').value.trim(),
+      cloudmail_login_email: document.getElementById('cfgCmLogin').value.trim(),
+      cloudmail_password: document.getElementById('cfgCmPass').value,
+      cloudmail_send_email: document.getElementById('cfgCmSend').value.trim(),
+      cloudmail_sender_name: document.getElementById('cfgCmName').value.trim(),
+      cloudmail_recipients: document.getElementById('cfgCmRecipients').value.trim()
+    }
+  };
+  try {
+    const r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast('设置已保存并立即生效！');
+    await loadStatus();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+function toggleKeyVisibility() {
+  const el = document.getElementById('cfgOaiKey');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+async function testOpenAi(btn) {
+  btn.disabled = true;
+  try {
+    await saveConfig({ disabled: false });
+    const r = await fetch('/api/test/openai', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast('OpenAI 连接成功：' + d.reply.slice(0, 60));
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+async function testPush(btn) {
+  btn.disabled = true;
+  try {
+    await saveConfig({ disabled: false });
+    const r = await fetch('/api/test/push', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    toast(d.message);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+loadStatus();
+loadConfig();
+loadReports();
+setInterval(loadStatus, 15000);
+</script>
+</body>
+</html>

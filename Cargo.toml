@@ -1,0 +1,25 @@
+[package]
+name = "hull-city-watcher"
+version = "0.1.0"
+edition = "2024"
+license-file = "LICENSE"
+description = "Hull City AFC background news & matchday watcher with local Web UI, tray icon, push notifications, and on-demand OpenAI Chat summarization"
+
+[dependencies]
+anyhow = "1.0"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+quick-xml = "0.37"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tao = { version = "0.37", default-features = false, features = ["rwh_06"] }
+tokio = { version = "1.44", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tray-icon = "0.19"
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Foundation"] }
+wry = { version = "0.57", default-features = false }
+
+[build-dependencies]
+winres = "0.1"
