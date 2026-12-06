@@ -12,11 +12,11 @@
   - **仅手动触发的 OpenAI Chat 总结**：提供 Base URL / API Key / Model / System Prompt 手动配置界面；后台定时任务绝不自动调用 AI，仅在用户手动点击“手动调用 AI 总结”按钮时才调用，并将中文总结追加保存至本地 Markdown 报告。
   - 已完成 `cargo build --release` 零警告编译，并通过实时接口与端到端抓取验证（已成功生成今日新闻、今晚 `Hull City vs Nottingham Forest` 赛前报告及上一场 `Crystal Palace 2 - 3 Hull City` 赛后报告）。
 
-### 补充更新（2026-12-02 — 接入 Cloud Mail `news@hullcity.org.uk` 自动邮件推送）
+### 补充更新（2026-12-02 — 接入 Cloud Mail `news@example.com` 自动邮件推送）
 
-- 在 `hull-city-watcher` 中新增 **Cloud Mail (`https://mail.hullcity.org.uk`)** 原生邮件推送渠道并设为默认推送选项：
-  - `src/config.rs`：在 `PushConfig` 中新增 `cloudmail_base_url`、`cloudmail_login_email`、`cloudmail_password`、`cloudmail_send_email`（默认 `news@hullcity.org.uk`）、`cloudmail_sender_name` 与 `cloudmail_recipients`（支持多收件人在软件内自由配置）。
-  - `src/notify.rs`：实现 `send_cloudmail`，自动调用 `POST /api/login` 获取 Token、`GET /api/account/list` 动态匹配 `news@hullcity.org.uk` 的 `accountId`，并将 Markdown 报告渲染为带赫尔城琥珀黑样式的 HTML + 纯文本邮件后通过 `POST /api/email/send` 自动发信。
+- 在 `hull-city-watcher` 中新增 **Cloud Mail (`https://mail.example.com`)** 原生邮件推送渠道并设为默认推送选项：
+  - `src/config.rs`：在 `PushConfig` 中新增 `cloudmail_base_url`、`cloudmail_login_email`、`cloudmail_password`、`cloudmail_send_email`（默认 `news@example.com`）、`cloudmail_sender_name` 与 `cloudmail_recipients`（支持多收件人在软件内自由配置）。
+  - `src/notify.rs`：实现 `send_cloudmail`，自动调用 `POST /api/login` 获取 Token、`GET /api/account/list` 动态匹配 `news@example.com` 的 `accountId`，并将 Markdown 报告渲染为带赫尔城琥珀黑样式的 HTML + 纯文本邮件后通过 `POST /api/email/send` 自动发信。
   - `src/web.rs` & `src/ui.html`：新增 Cloud Mail 配置表单（含收件人邮箱配置、密码显隐切换与测试发信按钮），并在报告详情页新增「📧 发送邮件/推送」接口（`POST /api/reports/{id}/push`），支持手动补发（含已生成的 AI 中文总结）。
   - 已完成 `cargo build --release` 零警告重编与接口/UI 实测验证。
 

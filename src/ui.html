@@ -408,7 +408,7 @@
           <div class="field">
             <label>推送渠道</label>
             <select id="cfgPushProvider" onchange="updatePushFieldsVisibility()">
-              <option value="cloudmail">Cloud Mail 邮件推送 (news@hullcity.org.uk)</option>
+              <option value="cloudmail">Cloud Mail 邮件推送 (news@example.com)</option>
               <option value="none">不推送</option>
               <option value="wecom">企业微信机器人 (Webhook)</option>
               <option value="feishu">飞书机器人 (Webhook)</option>
@@ -421,7 +421,7 @@
           </div>
           <div class="field cloudmail-field">
             <label>Cloud Mail 服务地址</label>
-            <input type="text" id="cfgCmBase" placeholder="https://mail.hullcity.org.uk" />
+            <input type="text" id="cfgCmBase" placeholder="https://mail.example.com" />
           </div>
           <div class="field full cloudmail-field">
             <label>Cloud Mail X-API-Key（推荐：部署 /api/external/send 补丁后只需填此项，无需填下方登录密码）</label>
@@ -432,7 +432,7 @@
           </div>
           <div class="field cloudmail-field">
             <label>Cloud Mail 登录邮箱（仅未填 X-API-Key 时的备用登录模式）</label>
-            <input type="text" id="cfgCmLogin" placeholder="admin@hullcity.org.uk" />
+            <input type="text" id="cfgCmLogin" placeholder="admin@example.com" />
           </div>
           <div class="field cloudmail-field">
             <label>Cloud Mail 登录密码（仅未填 X-API-Key 时的备用登录模式）</label>
@@ -443,7 +443,7 @@
           </div>
           <div class="field cloudmail-field">
             <label>发件邮箱</label>
-            <input type="text" id="cfgCmSend" placeholder="news@hullcity.org.uk" />
+            <input type="text" id="cfgCmSend" placeholder="news@example.com" />
           </div>
           <div class="field cloudmail-field">
             <label>发件人显示名称</label>
@@ -938,11 +938,11 @@ async function loadConfig() {
   document.getElementById('cfgPushUrl').value = c.push?.webhook_url || '';
   document.getElementById('cfgPushToken').value = c.push?.token || '';
   document.getElementById('cfgPushChatId').value = c.push?.chat_id || '';
-  document.getElementById('cfgCmBase').value = c.push?.cloudmail_base_url || 'https://mail.hullcity.org.uk';
+  document.getElementById('cfgCmBase').value = c.push?.cloudmail_base_url || 'https://mail.example.com';
   document.getElementById('cfgCmApiKey').value = c.push?.cloudmail_api_key || '';
-  document.getElementById('cfgCmLogin').value = c.push?.cloudmail_login_email || 'admin@hullcity.org.uk';
+  document.getElementById('cfgCmLogin').value = c.push?.cloudmail_login_email || 'admin@example.com';
   document.getElementById('cfgCmPass').value = c.push?.cloudmail_password || '';
-  document.getElementById('cfgCmSend').value = c.push?.cloudmail_send_email || 'news@hullcity.org.uk';
+  document.getElementById('cfgCmSend').value = c.push?.cloudmail_send_email || 'news@example.com';
   document.getElementById('cfgCmName').value = c.push?.cloudmail_sender_name || 'Hull City News';
   document.getElementById('cfgCmRecipients').value = c.push?.cloudmail_recipients || '';
   updatePushFieldsVisibility();

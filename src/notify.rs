@@ -196,8 +196,8 @@ pub async fn send_push(cfg: &PushConfig, title: &str, markdown: &str) -> Result<
     Ok(true)
 }
 
-/// Automatically authenticate with Cloud Mail (https://mail.hullcity.org.uk) and send an HTML+Text email
-/// via `news@hullcity.org.uk` (or configured sender) to user-configured recipient(s).
+/// Automatically authenticate with Cloud Mail (https://mail.example.com) and send an HTML+Text email
+/// via `news@example.com` (or configured sender) to user-configured recipient(s).
 async fn send_cloudmail(
     client: &Client,
     cfg: &PushConfig,
@@ -220,7 +220,7 @@ async fn send_cloudmail(
     }
 
     let send_email = if cfg.cloudmail_send_email.trim().is_empty() {
-        "news@hullcity.org.uk"
+        "news@example.com"
     } else {
         cfg.cloudmail_send_email.trim()
     };
@@ -512,7 +512,7 @@ fn markdown_to_email_html(title: &str, md: &str) -> String {
   <div style="border:1px solid #e5e7eb;border-top:none;padding:16px 18px;border-radius:0 0 8px 8px;background:#ffffff;">
     {}
     <div style="margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;">
-      由 Hull City Watcher 自动发送 · 发件地址 news@hullcity.org.uk
+      由 Hull City Watcher 自动发送 · 发件地址 news@example.com
     </div>
   </div>
 </div>"#,

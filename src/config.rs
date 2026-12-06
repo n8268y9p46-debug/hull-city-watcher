@@ -35,7 +35,7 @@ pub struct PushConfig {
     pub webhook_url: String,
     pub token: String,
     pub chat_id: String,
-    // Cloud Mail (https://mail.hullcity.org.uk) settings
+    // Cloud Mail (https://mail.example.com) settings
     pub cloudmail_base_url: String,
     /// Optional static X-API-Key for POST /api/external/send (recommended after patching Cloud Mail Worker)
     pub cloudmail_api_key: String,
@@ -83,11 +83,11 @@ impl Default for PushConfig {
             webhook_url: String::new(),
             token: String::new(),
             chat_id: String::new(),
-            cloudmail_base_url: "https://mail.hullcity.org.uk".to_string(),
+            cloudmail_base_url: "https://mail.example.com".to_string(),
             cloudmail_api_key: String::new(),
-            cloudmail_login_email: "admin@hullcity.org.uk".to_string(),
+            cloudmail_login_email: "admin@example.com".to_string(),
             cloudmail_password: String::new(),
-            cloudmail_send_email: "news@hullcity.org.uk".to_string(),
+            cloudmail_send_email: "news@example.com".to_string(),
             cloudmail_sender_name: "Hull City News".to_string(),
             cloudmail_recipients: String::new(),
         }

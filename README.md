@@ -40,14 +40,14 @@ cargo build --release
 - **赛程、首发阵容、比分、技术统计、关键事件、战报与解说**：ESPN Soccer 公开数据接口（`soccer/all/teams/306`，自动覆盖联赛及杯赛）
 - **每日新闻、赛前新闻发布会、伤停前瞻与赛后媒体评论**：Google News RSS（`Hull City` 专项检索）+ ESPN Team News
 
-## Cloud Mail (`news@hullcity.org.uk`) 自动邮件推送配置
+## Cloud Mail (`news@example.com`) 自动邮件推送配置
 
-已原生接入 `https://mail.hullcity.org.uk`（Cloud Mail v3）的登录、账号查询与发信接口，支持全自动后台发信：
+已原生接入 `https://mail.example.com`（Cloud Mail v3）的登录、账号查询与发信接口，支持全自动后台发信：
 1. 打开控制面板 →「⚙️ 定时 / OpenAI Key / 推送设置」。
-2. 勾选 **启用外部消息推送**，推送渠道选择 **Cloud Mail 邮件推送 (`news@hullcity.org.uk`)**（已默认选中）。
-3. 填写 Cloud Mail 登录密码（登录邮箱默认 `admin@hullcity.org.uk`，发件邮箱默认 `news@hullcity.org.uk`，均可在界面自定义）。
+2. 勾选 **启用外部消息推送**，推送渠道选择 **Cloud Mail 邮件推送 (`news@example.com`)**（已默认选中）。
+3. 填写 Cloud Mail 登录密码（登录邮箱默认 `admin@example.com`，发件邮箱默认 `news@example.com`，均可在界面自定义）。
 4. 在 **收件人邮箱地址** 中填入你的收件箱（支持多个，用英文逗号、分号或换行分隔），点击「💾 保存所有设置」并点击「🔔 测试桌面通知 & 推送」即可验证真实发信。
-5. 定时任务触发后会自动以 `news@hullcity.org.uk` 发送带赫尔城琥珀黑样式的 HTML+纯文本邮件；在报告详情页也可随时点击「📧 发送邮件/推送」手动补发（如生成 AI 中文总结后再发一次）。
+5. 定时任务触发后会自动以 `news@example.com` 发送带赫尔城琥珀黑样式的 HTML+纯文本邮件；在报告详情页也可随时点击「📧 发送邮件/推送」手动补发（如生成 AI 中文总结后再发一次）。
 
 ### 多源扩容（官网 / 英超官网 / 官方社媒 / 权威英媒）
 
