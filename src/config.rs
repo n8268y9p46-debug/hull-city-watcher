@@ -1,4 +1,7 @@
-use crate::obfuscate::{deobfuscate_secret, is_obfuscated, obfuscate_secret};
+use crate::obfuscate::{
+    deobfuscate_secret, is_masked_unchanged, is_obfuscated, mask_for_api, obfuscate_secret,
+};
+use crate::storage::write_atomic;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -147,8 +150,44 @@ impl AppConfig {
         let mut disk_cfg = self.clone();
         disk_cfg.obfuscate_in_place();
         let json = serde_json::to_string_pretty(&disk_cfg)?;
-        std::fs::write(path, json)?;
+        write_atomic(&path, json.as_bytes())?;
         Ok(())
+    }
+
+    /// Return a copy with all sensitive credentials masked for `/api/config` responses.
+    pub fn redacted_for_api(&self) -> Self {
+        let mut redacted = self.clone();
+        redacted.openai.api_key = mask_for_api(&redacted.openai.api_key);
+        redacted.push.cloudmail_api_key = mask_for_api(&redacted.push.cloudmail_api_key);
+        redacted.push.cloudmail_password = mask_for_api(&redacted.push.cloudmail_password);
+        redacted.push.token = mask_for_api(&redacted.push.token);
+        redacted.push.webhook_url = mask_for_api(&redacted.push.webhook_url);
+        redacted
+    }
+
+    /// Preserve existing secrets whenever the UI submits back a masked placeholder.
+    pub fn merge_masked_secrets(&mut self, existing: &AppConfig) {
+        if is_masked_unchanged(&self.openai.api_key, &existing.openai.api_key) {
+            self.openai.api_key = existing.openai.api_key.clone();
+        }
+        if is_masked_unchanged(
+            &self.push.cloudmail_api_key,
+            &existing.push.cloudmail_api_key,
+        ) {
+            self.push.cloudmail_api_key = existing.push.cloudmail_api_key.clone();
+        }
+        if is_masked_unchanged(
+            &self.push.cloudmail_password,
+            &existing.push.cloudmail_password,
+        ) {
+            self.push.cloudmail_password = existing.push.cloudmail_password.clone();
+        }
+        if is_masked_unchanged(&self.push.token, &existing.push.token) {
+            self.push.token = existing.push.token.clone();
+        }
+        if is_masked_unchanged(&self.push.webhook_url, &existing.push.webhook_url) {
+            self.push.webhook_url = existing.push.webhook_url.clone();
+        }
     }
 
     fn has_plaintext_secrets(&self) -> bool {

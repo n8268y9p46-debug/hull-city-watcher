@@ -70,3 +70,19 @@
   - 集成到赛前抓取链路（[src/fetcher.rs](src/fetcher.rs)）：当 ESPN 尚未更新文字首发时自动探测官网首发图并执行本地 OCR；默认赛前首次抓取窗口提前至开球前 `75` 分钟（匹配英超官方公布时间）。
   - 在 Web 控制面板与 API 中新增 `POST /api/ocr/lineup` 与「🖼️ 首发图本地 OCR」弹窗（[src/web.rs](src/web.rs)、[src/ui.html](src/ui.html)），支持上传本地首发图或粘贴图片 URL 一键识别并保存为赛前报告。
 - 已通过 `cargo test test_ocr_parser_with_live_squad` 实测用户提供的两场官方首发图（vs 水晶宫、vs 诺丁汉森林），两张图均达到 **首发 11/11 + 替补 9/9（40/40，100% 准确率）**，总耗时 `2.75s`。
+
+
+## 2026-12-26 - WebView2 XSS 防护、配置脱敏、DPAPI 加密与 OCR/调度器加固
+
+- **XSS 与凭据防护（`src/ui.html`、`src/web.rs`、`src/config.rs`）**：
+  - `escapeHtml()` 补齐双引号（`&quot;`）与单引号（`&#39;`）转义；`renderMd()` 严格校验链接 URL 协议与非法字符，防止属性逃逸。
+  - 赛程与报告列表移除内联 `onclick="..."`，改为 `data-match-id` / `data-report-id` + 事件委托，并白名单过滤/转义 `r.kind`。
+  - `GET /api/config` 与 `POST /api/config` 返回值对敏感字段（`api_key`、`cloudmail_api_key`、`cloudmail_password`、`token`、`webhook_url`）统一脱敏为 `********`；保存时仅在用户提交非掩码新值时覆盖原密钥。
+- **密钥存储升级（`src/obfuscate.rs`）**：移除注释中的密钥片段示例，在 Windows 下默认采用 DPAPI（`CryptProtectData` / `CryptUnprotectData`，前缀 `dpapi:v2:`）加密落盘，同时保留旧版 `obf:v1:` 解密与自动迁移兼容层。
+- **OCR 防 SSRF 与非阻塞化（`src/ocr.rs`、`src/web.rs`）**：限制 `image_url` 仅允许解析至公网 IP 的 `https://` 地址（含重定向逐跳校验），强制 10 MB 响应体上限，并将同步 PowerShell WinRT OCR 移入 `tokio::task::spawn_blocking`。
+- **OpenAI 端点与调度/存储修复（`src/ai.rs`、`src/scheduler.rs`、`src/storage.rs`）**：
+  - `build_endpoint()` 修复裸根域名漏拼 `/v1/chat/completions` 的问题。
+  - `daily_time` 改为 `chrono::NaiveTime` 解析（支持 `"9:30"`）；排除 `STATUS_POSTPONED` 等非进行状态防止误报开球。
+  - `ft_detected_at` 仅首次写入落盘减少 60s 重复写盘；配置/状态/报告写入统一改为临时文件 + 原子重命名，`save_report` 强制对 `report.id` 执行 `sanitize_id`。
+
+- **Release 重编、重签与实机替换上线**：停止旧版进程，完成 `cargo build --release` 优化重编并通过 `sign-release.ps1` 重新签名（`Status=Valid`），已重启新版托盘进程并实测 `/api/bridge/info`（200）与 `/api/config` 密钥脱敏掩码（200，`****` 掩码生效）。

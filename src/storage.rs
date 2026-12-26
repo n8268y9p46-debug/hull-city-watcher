@@ -2,7 +2,39 @@ use anyhow::Result;
 use chrono::{DateTime, Local, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Atomically write bytes to `path` via a unique sibling temp file + rename.
+pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file");
+    let tmp_path = path.with_file_name(format!(
+        ".{}.tmp.{}.{}",
+        file_name,
+        std::process::id(),
+        seq
+    ));
+    {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(data)?;
+        f.sync_all()?;
+    }
+    if let Err(e) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(e.into());
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReportRecord {
@@ -63,12 +95,19 @@ impl SchedulerState {
 
     pub fn save(&self, base_dir: &Path) -> Result<()> {
         let p = state_path(base_dir);
-        std::fs::write(p, serde_json::to_string_pretty(self)?)?;
+        let json = serde_json::to_string_pretty(self)?;
+        write_atomic(&p, json.as_bytes())?;
         Ok(())
     }
 }
 
 pub fn save_report(base_dir: &Path, report: &mut ReportRecord) -> Result<()> {
+    let safe_id = sanitize_id(&report.id);
+    if safe_id.is_empty() {
+        anyhow::bail!("无效的报告 ID");
+    }
+    report.id = safe_id;
+
     let dir = reports_dir(base_dir);
     let md_file = dir.join(format!("{}.md", report.id));
     let json_file = dir.join(format!("{}.json", report.id));
@@ -88,8 +127,9 @@ pub fn save_report(base_dir: &Path, report: &mut ReportRecord) -> Result<()> {
         full_md.push('\n');
     }
 
-    std::fs::write(&md_file, full_md)?;
-    std::fs::write(&json_file, serde_json::to_string_pretty(report)?)?;
+    write_atomic(&md_file, full_md.as_bytes())?;
+    let json = serde_json::to_string_pretty(report)?;
+    write_atomic(&json_file, json.as_bytes())?;
     Ok(())
 }
 

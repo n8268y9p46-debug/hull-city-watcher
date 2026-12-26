@@ -81,22 +81,27 @@ async fn api_refresh_schedule(State(state): State<Arc<AppState>>) -> impl IntoRe
 }
 
 async fn api_get_config(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let cfg = state.config.read().await.clone();
+    let cfg = state.config.read().await.redacted_for_api();
     Json(cfg)
 }
 
 async fn api_save_config(
     State(state): State<Arc<AppState>>,
-    Json(new_cfg): Json<AppConfig>,
+    Json(mut new_cfg): Json<AppConfig>,
 ) -> impl IntoResponse {
+    {
+        let existing = state.config.read().await;
+        new_cfg.merge_masked_secrets(&existing);
+    }
     if let Err(e) = new_cfg.save(&state.base_dir) {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "ok": false, "error": e.to_string() })),
         );
     }
-    *state.config.write().await = new_cfg.clone();
-    (StatusCode::OK, Json(json!({ "ok": true, "config": new_cfg })))
+    let redacted = new_cfg.redacted_for_api();
+    *state.config.write().await = new_cfg;
+    (StatusCode::OK, Json(json!({ "ok": true, "config": redacted })))
 }
 
 async fn api_list_reports(State(state): State<Arc<AppState>>) -> impl IntoResponse {
@@ -437,7 +442,13 @@ async fn api_ocr_lineup(
                 Json(json!({ "ok": false, "error": "无效的 Base64 图片数据" })),
             );
         };
-        crate::ocr::ocr_lineup_from_bytes(&bytes, &squad, None)
+        if bytes.len() > crate::ocr::MAX_OCR_IMAGE_BYTES {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": "图片体积超过 10 MB 上限" })),
+            );
+        }
+        crate::ocr::ocr_lineup_from_bytes_async(bytes, squad, None).await
     } else if let Some(url) = req.image_url.filter(|s| !s.trim().is_empty()) {
         crate::ocr::ocr_lineup_from_url(url.trim(), &squad).await
     } else {

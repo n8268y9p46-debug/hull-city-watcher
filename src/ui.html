@@ -528,7 +528,12 @@ function switchTab(tab) {
 }
 
 function escapeHtml(s) {
-  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // Lightweight Markdown -> HTML renderer (headings, bold, links, tables, blockquotes, lists)
@@ -540,7 +545,24 @@ function renderMd(md) {
   let inList = false;
 
   const fmtInline = (t) => escapeHtml(t)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s"'<>`)]+)\)/g, (_, label, rawUrl) => {
+      if (/(&quot;|&#39;|&lt;|&gt;)/.test(rawUrl)) {
+        return `${label} (${rawUrl})`;
+      }
+      const unescapedUrl = rawUrl.replace(/&amp;/g, '&');
+      if (/[\s"'<>`\\]/.test(unescapedUrl)) {
+        return `${label} (${rawUrl})`;
+      }
+      try {
+        const parsed = new URL(unescapedUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return `${label} (${rawUrl})`;
+        }
+        return `<a href="${escapeHtml(parsed.href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      } catch {
+        return `${label} (${rawUrl})`;
+      }
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -621,7 +643,7 @@ function renderSchedule(sc) {
         <div class="top"><span>${escapeHtml(m.home_team)} vs ${escapeHtml(m.away_team)}</span><span>${escapeHtml(m.kickoff_local)}</span></div>
         <div class="meta">${escapeHtml(m.competition)} · ${escapeHtml(m.venue || '球场待定')}</div>
         <div class="actions">
-          <button class="sm" onclick="triggerPrematch('${m.id}', this)">🏟️ 抓取本场赛前</button>
+          <button class="sm" data-action="prematch" data-match-id="${escapeHtml(m.id)}">🏟️ 抓取本场赛前</button>
         </div>
       </div>`;
     });
@@ -631,16 +653,27 @@ function renderSchedule(sc) {
     sc.recent.slice(0, 2).forEach(m => {
       const score = `${m.home_score ?? '-'} - ${m.away_score ?? '-'}`;
       html += `<div class="match-item">
-        <div class="top"><span>${escapeHtml(m.home_team)} ${score} ${escapeHtml(m.away_team)}</span></div>
+        <div class="top"><span>${escapeHtml(m.home_team)} ${escapeHtml(score)} ${escapeHtml(m.away_team)}</span></div>
         <div class="meta">${escapeHtml(m.kickoff_local)} · ${escapeHtml(m.competition)}</div>
         <div class="actions">
-          <button class="sm" onclick="triggerPostmatch('${m.id}', this)">📊 抓取本场赛后</button>
+          <button class="sm" data-action="postmatch" data-match-id="${escapeHtml(m.id)}">📊 抓取本场赛后</button>
         </div>
       </div>`;
     });
   }
   box.innerHTML = html || '未找到近期赛程。';
 }
+
+document.getElementById('scheduleBox').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action][data-match-id]');
+  if (!btn) return;
+  const matchId = btn.dataset.matchId;
+  if (btn.dataset.action === 'prematch') {
+    triggerPrematch(matchId, btn);
+  } else if (btn.dataset.action === 'postmatch') {
+    triggerPostmatch(matchId, btn);
+  }
+});
 
 async function loadReports(selectId = null) {
   const r = await fetch('/api/reports');
@@ -664,12 +697,15 @@ function renderReportList() {
     return;
   }
   const kindLabel = { daily: '每日新闻', prematch: '赛前汇总', postmatch: '赛后汇总' };
+  const allowedKinds = new Set(['daily', 'prematch', 'postmatch']);
   list.innerHTML = filtered.map(r => {
     const active = currentReport && currentReport.id === r.id ? 'active' : '';
-    return `<div class="report-item ${active}" onclick="openReportById('${r.id}')">
+    const safeKindClass = allowedKinds.has(r.kind) ? r.kind : 'daily';
+    const safeKindText = escapeHtml(kindLabel[r.kind] || r.kind);
+    return `<div class="report-item ${active}" data-report-id="${escapeHtml(r.id)}">
       <div class="title">${escapeHtml(r.title)}</div>
       <div class="sub">
-        <span class="tag ${r.kind}">${kindLabel[r.kind] || r.kind}</span>
+        <span class="tag ${safeKindClass}">${safeKindText}</span>
         ${r.ai_summary ? '<span class="tag ai">✨ 已 AI 总结</span>' : ''}
         ${r.pushed ? '<span class="tag pushed">已推送</span>' : ''}
         <span>${escapeHtml(r.created_at)}</span>
@@ -677,6 +713,12 @@ function renderReportList() {
     </div>`;
   }).join('');
 }
+
+document.getElementById('reportList').addEventListener('click', (e) => {
+  const item = e.target.closest('.report-item[data-report-id]');
+  if (!item) return;
+  openReportById(item.dataset.reportId);
+});
 
 function openReportById(id) {
   const found = allReports.find(x => x.id === id);

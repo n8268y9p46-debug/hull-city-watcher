@@ -35,11 +35,48 @@ struct ChatChoiceMessage {
 fn build_endpoint(base_url: &str) -> String {
     let trimmed = base_url.trim().trim_end_matches('/');
     if trimmed.ends_with("/chat/completions") {
-        trimmed.to_string()
-    } else if trimmed.ends_with("/v1") {
+        return trimmed.to_string();
+    }
+    if let Ok(parsed) = reqwest::Url::parse(trimmed) {
+        let path = parsed.path().trim_end_matches('/');
+        if path.is_empty() {
+            return format!("{}/v1/chat/completions", trimmed);
+        }
+        return format!("{}/chat/completions", trimmed);
+    }
+    if trimmed.ends_with("/v1") {
         format!("{}/chat/completions", trimmed)
     } else {
-        format!("{}/chat/completions", trimmed)
+        format!("{}/v1/chat/completions", trimmed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build_endpoint;
+
+    #[test]
+    fn build_endpoint_handles_bare_root_and_paths() {
+        assert_eq!(
+            build_endpoint("https://api.openai.com"),
+            "https://api.openai.com/v1/chat/completions"
+        );
+        assert_eq!(
+            build_endpoint("https://api.openai.com/"),
+            "https://api.openai.com/v1/chat/completions"
+        );
+        assert_eq!(
+            build_endpoint("https://api.openai.com/v1"),
+            "https://api.openai.com/v1/chat/completions"
+        );
+        assert_eq!(
+            build_endpoint("https://api.openai.com/v1/chat/completions"),
+            "https://api.openai.com/v1/chat/completions"
+        );
+        assert_eq!(
+            build_endpoint("https://example.com/api/v2"),
+            "https://example.com/api/v2/chat/completions"
+        );
     }
 }
 

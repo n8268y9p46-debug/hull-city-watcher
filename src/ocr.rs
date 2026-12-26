@@ -2,10 +2,106 @@ use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::time::Duration;
 
 const HULL_TEAM_ID: &str = "306";
+pub const MAX_OCR_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+const MAX_REDIRECT_HOPS: usize = 3;
+
+fn is_public_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, c, _] = ip.octets();
+    if ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_multicast()
+        || ip.is_unspecified()
+        || ip.is_documentation()
+    {
+        return false;
+    }
+    // 0.0.0.0/8, 100.64.0.0/10 (CGNAT), 192.0.0.0/24, 198.18.0.0/15 (benchmark), 240.0.0.0/4 (reserved)
+    if a == 0
+        || (a == 100 && (64..=127).contains(&b))
+        || (a == 192 && b == 0 && c == 0)
+        || (a == 198 && (b == 18 || b == 19))
+        || a >= 240
+    {
+        return false;
+    }
+    true
+}
+
+fn is_public_ipv6(ip: Ipv6Addr) -> bool {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return is_public_ipv4(v4);
+    }
+    if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
+        return false;
+    }
+    let seg0 = ip.segments()[0];
+    // Unique local fc00::/7, link-local fe80::/10, site-local fec0::/10, documentation 2001:db8::/32
+    if (seg0 & 0xfe00) == 0xfc00
+        || (seg0 & 0xffc0) == 0xfe80
+        || (seg0 & 0xffc0) == 0xfec0
+        || (seg0 == 0x2001 && ip.segments()[1] == 0x0db8)
+    {
+        return false;
+    }
+    true
+}
+
+fn is_public_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_public_ipv4(v4),
+        IpAddr::V6(v6) => is_public_ipv6(v6),
+    }
+}
+
+async fn validate_public_https_url(raw_url: &str) -> Result<reqwest::Url> {
+    let url = reqwest::Url::parse(raw_url.trim())
+        .with_context(|| format!("无效的图片 URL: {}", raw_url))?;
+    if url.scheme() != "https" {
+        anyhow::bail!("仅允许公网 https:// 图片 URL");
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        anyhow::bail!("图片 URL 不允许包含用户名或密码");
+    }
+    let host = url
+        .host_str()
+        .ok_or_else(|| anyhow::anyhow!("图片 URL 缺少主机名"))?;
+    let host_low = host.to_ascii_lowercase();
+    if host_low == "localhost"
+        || host_low.ends_with(".localhost")
+        || host_low.ends_with(".local")
+        || host_low.ends_with(".internal")
+    {
+        anyhow::bail!("禁止访问本机或内网域名");
+    }
+    if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
+        if !is_public_ip(ip) {
+            anyhow::bail!("禁止访问内网或保留 IP 地址");
+        }
+        return Ok(url);
+    }
+    let port = url.port_or_known_default().unwrap_or(443);
+    let addrs = tokio::net::lookup_host((host, port))
+        .await
+        .with_context(|| format!("无法解析图片域名: {}", host))?;
+    let mut resolved_any = false;
+    for sa in addrs {
+        resolved_any = true;
+        if !is_public_ip(sa.ip()) {
+            anyhow::bail!("图片域名解析到内网或保留地址，已拒绝访问");
+        }
+    }
+    if !resolved_any {
+        anyhow::bail!("图片域名无可用公网解析记录");
+    }
+    Ok(url)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SquadPlayer {
@@ -410,21 +506,70 @@ pub fn parse_hull_lineup_ocr(
     }
 }
 
-/// Download an image URL to a temporary file and run local Windows WinRT OCR on it.
+/// Download an image URL (public https:// only, <= 10 MB) and run local Windows WinRT OCR on it.
 pub async fn ocr_lineup_from_url(
     image_url: &str,
     squad: &[SquadPlayer],
 ) -> Result<LineupOcrResult> {
     let client = Client::builder()
         .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) HullCityWatcher/0.3")
         .build()?;
-    let resp = client.get(image_url).send().await?;
+
+    let mut current_url = validate_public_https_url(image_url).await?;
+    let mut resp = None;
+    for _ in 0..=MAX_REDIRECT_HOPS {
+        let r = client.get(current_url.clone()).send().await?;
+        if r.status().is_redirection() {
+            let loc = r
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| anyhow::anyhow!("图片重定向缺少 Location 头"))?;
+            let next_url = current_url
+                .join(loc)
+                .with_context(|| "无效的重定向图片 URL")?;
+            current_url = validate_public_https_url(next_url.as_str()).await?;
+            continue;
+        }
+        resp = Some(r);
+        break;
+    }
+
+    let mut resp = resp.ok_or_else(|| anyhow::anyhow!("图片 URL 重定向次数过多"))?;
     if !resp.status().is_success() {
         anyhow::bail!("下载图片失败: HTTP {}", resp.status());
     }
-    let bytes = resp.bytes().await?;
-    ocr_lineup_from_bytes(&bytes, squad, Some(image_url.to_string()))
+    if let Some(len) = resp.content_length() {
+        if len > MAX_OCR_IMAGE_BYTES as u64 {
+            anyhow::bail!("图片响应体超过 10 MB 限制");
+        }
+    }
+
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_OCR_IMAGE_BYTES {
+            anyhow::bail!("图片响应体超过 10 MB 限制");
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+
+    ocr_lineup_from_bytes_async(bytes, squad.to_vec(), Some(current_url.to_string())).await
+}
+
+/// Async wrapper moving blocking PowerShell WinRT OCR onto Tokio's blocking thread pool.
+pub async fn ocr_lineup_from_bytes_async(
+    bytes: Vec<u8>,
+    squad: Vec<SquadPlayer>,
+    source_url: Option<String>,
+) -> Result<LineupOcrResult> {
+    if bytes.len() > MAX_OCR_IMAGE_BYTES {
+        anyhow::bail!("图片体积超过 10 MB 限制");
+    }
+    tokio::task::spawn_blocking(move || ocr_lineup_from_bytes(&bytes, &squad, source_url))
+        .await
+        .context("OCR 后台线程异常终止")?
 }
 
 /// Run local Windows WinRT OCR on raw image bytes (PNG/JPEG/WebP).
@@ -433,6 +578,9 @@ pub fn ocr_lineup_from_bytes(
     squad: &[SquadPlayer],
     source_url: Option<String>,
 ) -> Result<LineupOcrResult> {
+    if bytes.len() > MAX_OCR_IMAGE_BYTES {
+        anyhow::bail!("图片体积超过 10 MB 限制");
+    }
     let ext = if bytes.starts_with(b"\x89PNG") {
         "png"
     } else if bytes.starts_with(b"RIFF") {
@@ -471,7 +619,7 @@ pub async fn try_auto_ocr_official_lineup(opponent: &str) -> Option<LineupOcrRes
             let opp_low = opponent.to_lowercase();
             // Extract https image URLs (jpg/jpeg/png/webp) that look like lineup/team-news graphics
             for token in html.split('"') {
-                if (token.starts_with("https://") || token.starts_with("http://"))
+                if token.starts_with("https://")
                     && (token.contains(".jpg")
                         || token.contains(".jpeg")
                         || token.contains(".png")

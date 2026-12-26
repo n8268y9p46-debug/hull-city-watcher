@@ -317,6 +317,21 @@ impl AppState {
     }
 }
 
+/// Parse configured daily digest time like `"9:30"`, `"09:30"`, or `"21:30:00"`.
+fn parse_daily_time(input: &str) -> Option<chrono::NaiveTime> {
+    let trimmed = input.trim();
+    chrono::NaiveTime::parse_from_str(trimmed, "%H:%M")
+        .or_else(|_| chrono::NaiveTime::parse_from_str(trimmed, "%H:%M:%S"))
+        .ok()
+}
+
+fn is_non_playing_status(status_name: &str) -> bool {
+    matches!(
+        status_name,
+        "STATUS_POSTPONED" | "STATUS_CANCELED" | "STATUS_ABANDONED" | "STATUS_SUSPENDED"
+    )
+}
+
 /// Start background scheduler loop (checks every 60s using system local time).
 pub fn spawn_scheduler(state: Arc<AppState>) {
     tokio::spawn(async move {
@@ -336,20 +351,22 @@ pub fn spawn_scheduler(state: Arc<AppState>) {
             let now_hm = now_local.format("%H:%M").to_string();
 
             // 1. Daily fixed-time digest (local time, pushes once per day)
-            if cfg.daily_enabled && !cfg.daily_time.trim().is_empty() {
-                let already_done = {
-                    let st = state.sched_state.read().await;
-                    st.last_daily_date.as_deref() == Some(today.as_str())
-                };
-                if !already_done && now_hm.as_str() >= cfg.daily_time.trim() {
-                    info!("触发每日固定时间赫尔城新闻汇总与自动推送 ({})", now_hm);
-                    match state.run_daily_news_scheduled().await {
-                        Ok(_) => {
-                            let mut st = state.sched_state.write().await;
-                            st.last_daily_date = Some(today.clone());
-                            let _ = st.save(&state.base_dir);
+            if cfg.daily_enabled {
+                if let Some(target_time) = parse_daily_time(&cfg.daily_time) {
+                    let already_done = {
+                        let st = state.sched_state.read().await;
+                        st.last_daily_date.as_deref() == Some(today.as_str())
+                    };
+                    if !already_done && now_local.time() >= target_time {
+                        info!("触发每日固定时间赫尔城新闻汇总与自动推送 ({})", now_hm);
+                        match state.run_daily_news_scheduled().await {
+                            Ok(_) => {
+                                let mut st = state.sched_state.write().await;
+                                st.last_daily_date = Some(today.clone());
+                                let _ = st.save(&state.base_dir);
+                            }
+                            Err(e) => error!("每日定时新闻抓取失败: {}", e),
                         }
-                        Err(e) => error!("每日定时新闻抓取失败: {}", e),
                     }
                 }
             }
@@ -389,6 +406,9 @@ pub fn spawn_scheduler(state: Arc<AppState>) {
             // 2A. Pre-match: T-60m initial fetch + auto AI summary + push,
             //     then every 10m until kickoff: re-fetch and ONLY auto AI summary + push if key updates exist!
             for m in &overview.upcoming {
+                if is_non_playing_status(&m.status_name) {
+                    continue;
+                }
                 let mins_to_ko = (m.kickoff_utc - now_utc).num_minutes();
                 if mins_to_ko > start_lead || mins_to_ko < -5 {
                     continue;
@@ -498,7 +518,7 @@ pub fn spawn_scheduler(state: Arc<AppState>) {
 
             // 2A-bis. Match Kickoff simple notification (both teams + kickoff info, once per match, no AI)
             for m in overview.upcoming.iter().chain(overview.recent.iter()) {
-                if m.completed {
+                if m.completed || is_non_playing_status(&m.status_name) {
                     continue;
                 }
                 let already_kicked = state
@@ -551,8 +571,16 @@ pub fn spawn_scheduler(state: Arc<AppState>) {
 
                 let ready = {
                     let mut st = state.sched_state.write().await;
-                    let ft_at = *st.ft_detected_at.entry(m.id.clone()).or_insert(now_utc);
-                    let _ = st.save(&state.base_dir);
+                    let (ft_at, inserted) = match st.ft_detected_at.get(&m.id).copied() {
+                        Some(t) => (t, false),
+                        None => {
+                            st.ft_detected_at.insert(m.id.clone(), now_utc);
+                            (now_utc, true)
+                        }
+                    };
+                    if inserted {
+                        let _ = st.save(&state.base_dir);
+                    }
                     (now_utc - ft_at).num_minutes() >= cfg.postmatch_delay_minutes_after_ft
                 };
 
